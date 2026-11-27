@@ -1,0 +1,675 @@
+import "fonts/Geist-Regular.ttf";
+import "fonts/Geist-Medium.ttf";
+import "fonts/Geist-SemiBold.ttf";
+import "fonts/GeistMono-Regular.ttf";
+import "fonts/Doto-Black.ttf";
+import "fonts/LiberationSans-Regular.ttf";
+import "fonts/LiberationSans-Bold.ttf";
+import "fonts/LiberationSans-Italic.ttf";
+import "fonts/LiberationSans-BoldItalic.ttf";
+
+import { Theme } from "theme.slint";
+import { Edge, Icon, IconButton, MenuButton, TipLayer } from "components.slint";
+import { Canvas } from "canvas.slint";
+import { Toolbox } from "toolbox.slint";
+import { Explorer } from "explorer.slint";
+import { Inspector } from "inspector.slint";
+import { CommandPalette } from "palette.slint";
+import { Welcome } from "welcome.slint";
+import { ConnectSheet } from "connect.slint";
+import { Command, EditState, EndData, Frame, InspectorData, Knob, MemberRow, Outline, Prim, RecentItem, TabItem, ToolItem, TreeRow } from "types.slint";
+
+export { Theme, Command, EditState, EndData, Frame, InspectorData, Knob, MemberRow, Outline, Prim, RecentItem, TabItem, ToolItem, TreeRow }
+
+component Panel inherits Rectangle {
+    in property <bool> open: true;
+    in-out property <length> size: 250px;
+    in property <length> min-size: 200px;
+    in property <length> max-size: 560px;
+    in property <bool> grip-right: true;
+
+    width: open ? size : 0;
+    opacity: open ? 1 : 0;
+    clip: true;
+    animate width { duration: grip.pressed ? 0ms : 380ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    animate opacity { duration: 220ms; }
+
+    Rectangle {
+        x: 0;
+        width: root.size;
+        border-radius: Theme.radius;
+        background: Theme.surface;
+        drop-shadow-blur: 22px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: Theme.lift;
+        clip: true;
+
+        Edge { }
+
+        @children
+    }
+
+    grip := TouchArea {
+        x: root.grip-right ? root.width - 10px : 0;
+        width: 10px;
+        mouse-cursor: MouseCursor.ew-resize;
+        moved => {
+            let delta = self.mouse-x - self.pressed-x;
+            root.size = max(root.min-size, min(root.max-size, root.size + (root.grip-right ? delta : -delta)));
+        }
+    }
+
+    Rectangle {
+        x: root.grip-right ? root.width - 5px : 3px;
+        y: (root.height - self.height) / 2;
+        width: 2px;
+        height: grip.pressed ? 56px : 36px;
+        border-radius: 1px;
+        background: grip.pressed ? Theme.red : Theme.grey;
+        opacity: grip.has-hover || grip.pressed ? 0.8 : 0;
+        animate opacity, height { duration: 180ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: root.window-title;
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 1380px;
+    preferred-height: 860px;
+    min-width: 960px;
+    min-height: 600px;
+    background: Theme.paper;
+    default-font-family: Theme.sans;
+    default-font-size: 13px;
+
+    in property <string> window-title: "CxUML";
+    in property <string> version;
+    in-out property <bool> welcome;
+    in property <string> project-name;
+    in property <bool> dirty;
+    in property <[TabItem]> tabs;
+    in property <string> active-tab;
+    in property <bool> can-undo;
+    in property <bool> can-redo;
+    in property <[Command]> file-menu;
+    in property <[Command]> export-menu;
+    in property <[Command]> view-menu;
+    in property <[Command]> diagram-kinds;
+    in property <[RecentItem]> recent;
+
+    in property <[Prim]> prims;
+    in property <Frame> frame;
+    in property <bool> dark-sheet;
+    in property <bool> modern;
+    in property <[Outline]> outlines;
+    in property <[Knob]> knobs;
+    in property <Outline> hover: { kind: -1 };
+    in property <Outline> target: { kind: -1 };
+    in property <Outline> preview: { kind: -1 };
+    in property <Frame> band;
+    in property <int> band-kind;
+    in property <float> zoom: 1;
+    in property <float> pan-x;
+    in property <float> pan-y;
+    in property <bool> smooth;
+    in property <image> grid;
+    in property <float> grid-step: 20;
+    in property <bool> show-grid: true;
+    in property <int> cursor;
+    in property <EditState> edit;
+    in property <string> zoom-label: "100%";
+
+    in property <[ToolItem]> tools;
+    in property <string> current-tool;
+    in property <string> select-icon;
+    in-out property <bool> compact-tools;
+
+    in property <[TreeRow]> tree;
+    in property <InspectorData> inspector;
+    in property <[MemberRow]> attributes;
+    in property <[MemberRow]> operations;
+    in property <[MemberRow]> literals;
+    in property <EndData> end0;
+    in property <EndData> end1;
+    in property <[string]> references;
+    in property <[string]> sql-types;
+
+    in-out property <bool> palette-open;
+    in property <[Command]> palette-items;
+    in-out property <int> palette-current;
+
+    in property <[Frame]> mini-nodes;
+    in property <Frame> mini-view;
+    in-out property <bool> show-minimap: true;
+
+    in property <string> toast;
+    in property <int> toast-serial;
+
+    in-out property <bool> left-open: true;
+    in-out property <length> left-size: 250px;
+    in-out property <length> right-size: 300px;
+    in-out property <bool> right-open: true;
+    in-out property <bool> ai-open;
+    in property <bool> ai-enabled;
+    in property <string> ai-command;
+    in property <string> ai-config;
+
+    callback command(string);
+    callback pointer(int, int, length, length, bool, bool, bool);
+    callback scrolled(length, length, length, length, bool, bool);
+    callback double(length, length);
+    callback key(string, bool, bool, bool, bool, bool) -> bool;
+    callback edit-text(string);
+    callback edit-commit();
+    callback resized(length, length);
+    callback theme-changed(bool);
+
+    property <bool> theme-dark: Theme.dark;
+    changed theme-dark => { root.theme-changed(self.theme-dark); }
+    callback pick-tool(string);
+    callback tree-activate(string, bool);
+    callback tree-toggle(string);
+    callback tree-place(string);
+    callback tree-remove(string, bool);
+    callback set-field(string, string);
+    callback set-color(string, color);
+    callback add-member(int);
+    callback set-member(int, int, string);
+    callback remove-member(int, int);
+    callback move-member(int, int, bool);
+    callback toggle-member(int, int, string);
+    callback pick-column(int);
+    callback palette-query(string);
+    callback open-recent(string);
+    callback mini-jump(float, float);
+
+    property <bool> toast-visible;
+    changed toast-serial => { root.toast-visible = root.toast != ""; }
+
+    public function focus-canvas() {
+        canvas.focus-canvas();
+    }
+
+    FocusScope {
+        key-pressed(e) => {
+            return root.key(e.text, e.modifiers.control || e.modifiers.meta, e.modifiers.shift, e.modifiers.alt, true, false) ? accept : reject;
+        }
+
+        VerticalLayout {
+            HorizontalLayout {
+                height: 54px;
+                padding-left: 18px;
+                padding-right: 12px;
+                spacing: 14px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    width: root.left-open ? 238px : 150px;
+                    animate width { duration: 380ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+                    Text {
+                        text: "CxUML";
+                        font-family: Theme.dots;
+                        font-weight: 900;
+                        font-size: 21px;
+                        color: Theme.ink;
+                        vertical-alignment: center;
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 3.5px;
+                            background: root.dirty ? Theme.red : Theme.grey.transparentize(0.5);
+                            animate background { duration: 300ms; }
+                        }
+                    }
+
+                    Text {
+                        text: root.project-name;
+                        font-size: 12px;
+                        color: Theme.grey;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                }
+
+                Flickable {
+                    horizontal-stretch: 1;
+                    content-width: tabs-row.preferred-width;
+                    interactive: false;
+
+                    tabs-row := HorizontalLayout {
+                        alignment: start;
+                        spacing: 4px;
+                        padding-top: 11px;
+                        padding-bottom: 11px;
+
+                        for t in root.tabs: Rectangle {
+                            property <bool> active: t.id == root.active-tab;
+                            width: tab-row.preferred-width + 24px;
+                            border-radius: self.height / 2;
+                            background: active ? Theme.raised : tab-touch.has-hover ? Theme.surface-2 : transparent;
+                            drop-shadow-blur: active ? 3px : 0;
+                            drop-shadow-offset-y: active ? 1px : 0;
+                            drop-shadow-color: Theme.shadow;
+                            transform-scale: tab-touch.pressed ? 0.96 : 1;
+                            animate background { duration: 180ms; }
+                            animate transform-scale { duration: 240ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+                            tab-touch := TouchArea {
+                                mouse-cursor: MouseCursor.pointer;
+                                clicked => { root.command("diagram:" + t.id); }
+                            }
+
+                            tab-row := HorizontalLayout {
+                                x: 12px;
+                                spacing: 7px;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        width: 13px;
+                                        height: 13px;
+                                        commands: t.icon;
+                                        tint: active ? Theme.red : Theme.grey;
+                                    }
+                                }
+
+                                Text {
+                                    text: t.name;
+                                    font-size: 12.5px;
+                                    font-weight: 500;
+                                    color: active ? Theme.ink : Theme.ink-2;
+                                    vertical-alignment: center;
+                                }
+
+                                if root.tabs.length > 1: VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 16px;
+                                        height: 16px;
+                                        border-radius: 8px;
+                                        opacity: tab-touch.has-hover || close.has-hover ? 1 : 0;
+                                        background: close.has-hover ? Theme.surface-2 : transparent;
+                                        animate opacity { duration: 150ms; }
+
+                                        close := TouchArea {
+                                            mouse-cursor: MouseCursor.pointer;
+                                            clicked => { root.command("close-tab:" + t.id); }
+                                        }
+
+                                        Icon {
+                                            width: 10px;
+                                            height: 10px;
+                                            commands: "M6 6l12 12M18 6L6 18";
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 2px;
+                    alignment: end;
+
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: "M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3";
+                            tip: "Undo";
+                            enabled: root.can-undo;
+                            clicked => { root.command("undo"); }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: "M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3";
+                            tip: "Redo";
+                            enabled: root.can-redo;
+                            clicked => { root.command("redo"); }
+                        }
+                    }
+
+                    Rectangle { width: 8px; }
+
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0 -13M15.5 15.5L20 20";
+                            tip: "Commands  Ctrl K";
+                            clicked => { root.command("palette"); }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        MenuButton {
+                            icon: "M12 4v11M7 10l5 5 5-5M5 20h14";
+                            tip: "Export";
+                            items: root.export-menu;
+                            align-right: true;
+                            menu-width: 250px;
+                            chosen(id) => { root.command(id); }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        MenuButton {
+                            icon: "M4 12h16M4 6h16M4 18h16";
+                            tip: "Menu";
+                            items: root.file-menu;
+                            align-right: true;
+                            menu-width: 260px;
+                            chosen(id) => { root.command(id); }
+                        }
+                    }
+
+                    Rectangle { width: 6px; }
+
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: "M4 4h16v16H4zM9 4v16";
+                            tip: "Model panel";
+                            active: root.left-open;
+                            clicked => { root.left-open = !root.left-open; }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: "M4 4h16v16H4zM15 4v16";
+                            tip: "Inspector";
+                            active: root.right-open;
+                            clicked => { root.right-open = !root.right-open; }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                padding-bottom: 10px;
+                spacing: root.left-open || root.right-open ? 10px : 0;
+
+                Panel {
+                    open: root.left-open;
+                    size <=> root.left-size;
+
+                    Explorer {
+                        rows: root.tree;
+                        diagram-kinds: root.diagram-kinds;
+                        project: root.project-name;
+                        activate(id, twice) => { root.tree-activate(id, twice); }
+                        toggle(id) => { root.tree-toggle(id); }
+                        place(id) => { root.tree-place(id); }
+                        remove(id, d) => { root.tree-remove(id, d); }
+                        command(id) => { root.command(id); }
+                    }
+                }
+
+                canvas := Canvas {
+                    horizontal-stretch: 1;
+                    prims: root.prims;
+                    frame: root.frame;
+                    dark-sheet: root.dark-sheet;
+                    outlines: root.outlines;
+                    knobs: root.knobs;
+                    hover: root.hover;
+                    target: root.target;
+                    preview: root.preview;
+                    band: root.band;
+                    band-kind: root.band-kind;
+                    zoom: root.zoom;
+                    pan-x: root.pan-x;
+                    pan-y: root.pan-y;
+                    smooth: root.smooth;
+                    grid: root.grid;
+                    grid-step: root.grid-step;
+                    show-grid: root.show-grid;
+                    cursor: root.cursor;
+                    edit: root.edit;
+                    pointer(k, b, x, y, s, c, a) => { root.pointer(k, b, x, y, s, c, a); }
+                    scrolled(dx, dy, x, y, c, s) => { root.scrolled(dx, dy, x, y, c, s); }
+                    double(x, y) => { root.double(x, y); }
+                    key(e, down) => {
+                        return root.key(e.text, e.modifiers.control || e.modifiers.meta, e.modifiers.shift, e.modifiers.alt, down, true);
+                    }
+                    edit-text(t) => { root.edit-text(t); }
+                    edit-commit => { root.edit-commit(); }
+                    resized(w, h) => { root.resized(w, h); }
+
+                    Toolbox {
+                        x: 12px;
+                        y: 12px;
+                        height: min(self.preferred-height, parent.height - 24px);
+                        tools: root.tools;
+                        current: root.current-tool;
+                        select-icon: root.select-icon;
+                        compact <=> root.compact-tools;
+                        pick(id) => { root.pick-tool(id); }
+                    }
+
+                    if root.show-minimap && root.mini-nodes.length > 0: Rectangle {
+                        property <length> mw: 176px;
+                        property <length> mh: 116px;
+                        x: parent.width - self.width - 12px;
+                        y: parent.height - self.height - 58px;
+                        width: mw;
+                        height: mh;
+                        border-radius: 12px;
+                        background: Theme.surface;
+                        drop-shadow-blur: 20px;
+                        drop-shadow-offset-y: 6px;
+                        drop-shadow-color: Theme.shadow;
+                        clip: true;
+
+                        for n in root.mini-nodes: Rectangle {
+                            x: 8px + n.x * (mw - 16px);
+                            y: 8px + n.y * (mh - 16px);
+                            width: max(1px, n.w * (mw - 16px));
+                            height: max(1px, n.h * (mh - 16px));
+                            background: Theme.ink.transparentize(0.82);
+                            border-radius: 1px;
+                        }
+
+                        Rectangle {
+                            x: 8px + root.mini-view.x * (mw - 16px);
+                            y: 8px + root.mini-view.y * (mh - 16px);
+                            width: root.mini-view.w * (mw - 16px);
+                            height: root.mini-view.h * (mh - 16px);
+                            border-width: 1.5px;
+                            border-color: Theme.red;
+                            border-radius: 3px;
+                            background: Theme.red.transparentize(0.92);
+                            animate x, y, width, height { duration: 200ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                        }
+
+                        mini-touch := TouchArea {
+                            mouse-cursor: MouseCursor.pointer;
+                            pointer-event(e) => {
+                                if (e.kind == PointerEventKind.down) {
+                                    root.mini-jump((self.mouse-x - 8px) / (mw - 16px), (self.mouse-y - 8px) / (mh - 16px));
+                                }
+                            }
+                            moved => {
+                                root.mini-jump((self.mouse-x - 8px) / (mw - 16px), (self.mouse-y - 8px) / (mh - 16px));
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        x: parent.width - self.width - 12px;
+                        y: parent.height - self.height - 12px;
+                        width: zoom-row.preferred-width + 8px;
+                        height: 36px;
+                        border-radius: 18px;
+                        background: Theme.surface;
+                        drop-shadow-blur: 20px;
+                        drop-shadow-offset-y: 6px;
+                        drop-shadow-color: Theme.shadow;
+
+                        zoom-row := HorizontalLayout {
+                            x: 4px;
+                            spacing: 0;
+
+                            VerticalLayout {
+                                alignment: center;
+                                IconButton { icon: "M5 12h14"; tip: "Zoom out"; tip-side: "top"; size: 28px; glyph: 14px; clicked => { root.command("zoom-out"); } }
+                            }
+
+                            Rectangle {
+                                width: 52px;
+                                zl := TouchArea {
+                                    mouse-cursor: MouseCursor.pointer;
+                                    clicked => { root.command("zoom-reset"); }
+                                }
+                                Text {
+                                    text: root.zoom-label;
+                                    font-family: Theme.mono;
+                                    font-size: 11.5px;
+                                    color: zl.has-hover ? Theme.ink : Theme.ink-2;
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                IconButton { icon: "M12 5v14M5 12h14"; tip: "Zoom in"; tip-side: "top"; size: 28px; glyph: 14px; clicked => { root.command("zoom-in"); } }
+                            }
+
+                            Rectangle {
+                                width: 9px;
+                                Rectangle {
+                                    width: 1px;
+                                    height: 16px;
+                                    background: Theme.hair;
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                IconButton { icon: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"; tip: "Fit  Shift 1"; tip-side: "top"; size: 28px; glyph: 14px; clicked => { root.command("zoom-fit"); } }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                IconButton { icon: "M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"; tip: "Grid"; tip-side: "top"; size: 28px; glyph: 14px; active: root.show-grid; clicked => { root.command("toggle-grid"); } }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                IconButton { icon: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"; tip: "Minimap"; tip-side: "top"; size: 28px; glyph: 14px; active: root.show-minimap; clicked => { root.show-minimap = !root.show-minimap; } }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                IconButton { icon: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"; tip: "Modern canvas  Ctrl M"; tip-side: "top"; size: 28px; glyph: 14px; active: root.modern; clicked => { root.command("toggle-modern"); } }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        property <float> shown: root.toast-visible ? 1 : 0;
+                        animate shown { duration: 360ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+                        x: (parent.width - self.width) / 2;
+                        y: parent.height - (self.height + 16px) * shown;
+                        width: toast-text.preferred-width + 34px;
+                        height: 34px;
+                        border-radius: 17px;
+                        background: Theme.ink;
+                        opacity: shown;
+                        visible: shown > 0.01;
+
+                        toast-text := Text {
+                            text: root.toast;
+                            color: Theme.paper;
+                            font-size: 12.5px;
+                            font-weight: 500;
+                        }
+
+                        Timer {
+                            interval: 2600ms;
+                            running: root.toast-visible;
+                            triggered => { root.toast-visible = false; }
+                        }
+                    }
+                }
+
+                Panel {
+                    open: root.right-open;
+                    size <=> root.right-size;
+                    min-size: 260px;
+                    grip-right: false;
+
+                    Inspector {
+                        data: root.inspector;
+                        attributes: root.attributes;
+                        operations: root.operations;
+                        literals: root.literals;
+                        end0: root.end0;
+                        end1: root.end1;
+                        references: root.references;
+                        sql-types: root.sql-types;
+                        set(k, v) => { root.set-field(k, v); }
+                        set-color(k, c) => { root.set-color(k, c); }
+                        add-member(k) => { root.add-member(k); }
+                        set-member(k, i, t) => { root.set-member(k, i, t); }
+                        remove-member(k, i) => { root.remove-member(k, i); }
+                        move-member(k, i, up) => { root.move-member(k, i, up); }
+                        toggle-member(k, i, f) => { root.toggle-member(k, i, f); }
+                        pick-column(i) => { root.pick-column(i); }
+                        command(id) => { root.command(id); }
+                    }
+                }
+            }
+        }
+
+        if root.palette-open: CommandPalette {
+            items: root.palette-items;
+            current <=> root.palette-current;
+            query(q) => { root.palette-query(q); }
+            run(id) => {
+                root.palette-open = false;
+                root.command(id);
+            }
+            close => {
+                root.palette-open = false;
+                root.focus-canvas();
+            }
+        }
+
+        if root.welcome: Welcome {
+            recent: root.recent;
+            version: root.version;
+            command(id) => { root.command(id); }
+            open-recent(p) => { root.open-recent(p); }
+        }
+
+        if root.ai-open: ConnectSheet {
+            enabled: root.ai-enabled;
+            cli: root.ai-command;
+            config: root.ai-config;
+            command(id) => { root.command(id); }
+            close => {
+                root.ai-open = false;
+                root.focus-canvas();
+            }
+        }
+
+        TipLayer {
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+}

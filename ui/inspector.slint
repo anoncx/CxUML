@@ -1,0 +1,821 @@
+import { Theme } from "theme.slint";
+import { Button, Divider, Group, GroupLabel, Icon, IconButton, Input, Row, Segmented, Select, Swatches, Toggle } from "components.slint";
+import { EndData, InspectorData, MemberRow } from "types.slint";
+
+component Badge inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    in property <bool> italic;
+    in property <length> size: 26px;
+    callback clicked;
+
+    width: root.size;
+    height: 22px;
+    border-radius: 6px;
+    background: root.on ? Theme.ink : touch.has-hover ? Theme.surface-2 : transparent;
+    animate background { duration: 150ms; }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+
+    Text {
+        text: root.text;
+        font-size: 10.5px;
+        font-weight: 600;
+        font-italic: root.italic;
+        color: root.on ? Theme.paper : Theme.grey;
+    }
+}
+
+component Members inherits VerticalLayout {
+    in property <string> title;
+    in property <int> kind;
+    in property <[MemberRow]> rows;
+    in property <string> first-label;
+    in property <string> second-label;
+    in property <string> third-label;
+    in property <string> fourth-label;
+    in property <string> placeholder;
+    callback add(int);
+    callback set(int, int, string);
+    callback remove(int, int);
+    callback move(int, int, bool);
+    callback toggle(int, int, string);
+    callback pick(int);
+
+    property <length> badge: root.fourth-label != "" ? 23px : 26px;
+
+    HorizontalLayout {
+        height: 30px;
+
+        GroupLabel {
+            text: root.title;
+            horizontal-stretch: 1;
+        }
+
+        VerticalLayout {
+            alignment: end;
+            IconButton {
+                size: 24px;
+                glyph: 13px;
+                icon: "M12 5v14M5 12h14";
+                tip: "Add";
+                tip-side: "top";
+                clicked => { root.add(root.kind); }
+            }
+        }
+    }
+
+    Group {
+        if root.rows.length == 0: Text {
+            height: 38px;
+            text: "None yet";
+            color: Theme.grey;
+            font-size: 12px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        for m[i] in root.rows: Rectangle {
+            height: 36px;
+
+            if i > 0: Rectangle {
+                x: 10px;
+                y: 0;
+                width: parent.width - 10px;
+                height: 1px;
+                background: Theme.hair;
+            }
+
+            hover := TouchArea { }
+
+            HorizontalLayout {
+                padding-left: 4px;
+                padding-right: 6px;
+                spacing: 2px;
+
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Input {
+                        flat: true;
+                        mono: true;
+                        value: m.text;
+                        placeholder: root.placeholder;
+                        accepted(t) => { root.set(root.kind, i, t); }
+                        edited(t) => { root.set(root.kind, i, t); }
+                        changed focused => { if self.focused { root.pick(i); } }
+                    }
+                }
+
+                if root.first-label != "": VerticalLayout {
+                    alignment: center;
+                    Badge {
+                        size: root.badge;
+                        on: m.first;
+                        text: root.first-label == "primary" ? "PK" : "S";
+                        clicked => { root.toggle(root.kind, i, root.first-label); }
+                    }
+                }
+
+                if root.second-label != "": VerticalLayout {
+                    alignment: center;
+                    Badge {
+                        size: root.badge;
+                        on: m.second;
+                        italic: root.second-label == "abstract";
+                        text: root.second-label == "abstract" ? "A" : "FK";
+                        clicked => { root.toggle(root.kind, i, root.second-label); }
+                    }
+                }
+
+                if root.third-label != "": VerticalLayout {
+                    alignment: center;
+                    Badge {
+                        size: root.badge;
+                        on: m.third;
+                        text: "UQ";
+                        clicked => { root.toggle(root.kind, i, root.third-label); }
+                    }
+                }
+
+                if root.fourth-label != "": VerticalLayout {
+                    alignment: center;
+                    Badge {
+                        size: root.badge;
+                        on: m.fourth;
+                        text: "N";
+                        clicked => { root.toggle(root.kind, i, root.fourth-label); }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    opacity: hover.has-hover ? 1 : 0.35;
+                    animate opacity { duration: 150ms; }
+                    IconButton {
+                        size: 22px;
+                        glyph: 12px;
+                        icon: "M12 19V5M6 11l6-6 6 6";
+                        enabled: i > 0;
+                        clicked => { root.move(root.kind, i, true); }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    opacity: hover.has-hover ? 1 : 0.35;
+                    animate opacity { duration: 150ms; }
+                    IconButton {
+                        size: 22px;
+                        glyph: 12px;
+                        icon: "M6 6l12 12M18 6L6 18";
+                        clicked => { root.remove(root.kind, i); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component EndEditor inherits VerticalLayout {
+    in property <EndData> end;
+    in property <int> index;
+    in property <bool> er;
+    callback set(string, string);
+
+    property <string> prefix: "end" + root.index + "-";
+
+    GroupLabel { text: root.end.label; }
+    Group {
+        if !root.er: Row {
+            divider: false;
+            title: "Role";
+            Input {
+                width: 130px;
+                value: root.end.name;
+                placeholder: "name";
+                edited(t) => { root.set(root.prefix + "name", t); }
+            }
+        }
+
+        if root.er: Row {
+            divider: false;
+            title: "Cardinality";
+            Select {
+                width: 130px;
+                options: ["Exactly one", "Zero or one", "One or many", "Zero or many"];
+                current: root.end.cardinality;
+                selected(i) => { root.set(root.prefix + "cardinality", i); }
+            }
+        }
+
+        if !root.er: Row {
+            divider: !root.er;
+            title: "Multiplicity";
+            Input {
+                width: 130px;
+                mono: true;
+                value: root.end.multiplicity;
+                placeholder: "1, 0..*, 1..*";
+                edited(t) => { root.set(root.prefix + "multiplicity", t); }
+            }
+        }
+
+        if !root.er: Row {
+            title: "Navigable";
+            Select {
+                width: 130px;
+                options: ["Unspecified", "Navigable", "Not navigable"];
+                current: root.end.navigable;
+                selected(i) => { root.set(root.prefix + "navigable", i); }
+            }
+        }
+
+        if !root.er: Row {
+            title: "Aggregation";
+            Select {
+                width: 130px;
+                options: ["None", "Shared", "Composite"];
+                current: root.end.aggregation;
+                selected(i) => { root.set(root.prefix + "aggregation", i); }
+            }
+        }
+
+        if !root.er: Row {
+            title: "Visibility";
+            Select {
+                width: 130px;
+                options: ["Public", "Protected", "Private", "Package"];
+                current: root.end.visibility;
+                selected(i) => { root.set(root.prefix + "visibility", i); }
+            }
+        }
+    }
+}
+
+component ColumnPanel inherits VerticalLayout {
+    in property <InspectorData> data;
+    in property <[string]> sql-types;
+    in property <[string]> references;
+    callback set(string, string);
+
+    GroupLabel { text: "Column · " + root.data.column-name; }
+    Group {
+        Row {
+            divider: false;
+            title: "Type";
+            HorizontalLayout {
+                spacing: 4px;
+                Input {
+                    width: 96px;
+                    mono: true;
+                    value: root.data.column-type;
+                    placeholder: "VARCHAR(255)";
+                    edited(t) => { root.set("column-type", t); }
+                }
+                picker := Select {
+                    options: root.sql-types;
+                    current: root.data.column-type-index;
+                    selected(i) => { root.set("column-type", root.sql-types[i]); }
+                }
+            }
+        }
+        Row {
+            title: "Default";
+            Input {
+                width: 130px;
+                mono: true;
+                value: root.data.column-default;
+                placeholder: "none";
+                edited(t) => { root.set("column-default", t); }
+            }
+        }
+        Row {
+            title: "Auto increment";
+            Toggle {
+                checked: root.data.column-auto-increment;
+                toggled(v) => { root.set("column-auto-increment", v ? "true" : "false"); }
+            }
+        }
+        Row {
+            title: "References";
+            refs := Select {
+                width: 130px;
+                options: root.references;
+                current: root.data.column-reference;
+                selected(i) => { root.set("column-reference", i); }
+            }
+        }
+        Row {
+            title: "Comment";
+            Input {
+                width: 130px;
+                value: root.data.column-comment;
+                placeholder: "none";
+                edited(t) => { root.set("column-comment", t); }
+            }
+        }
+    }
+
+    property <int> type-index: root.data.column-type-index;
+    property <int> reference: root.data.column-reference;
+    changed type-index => { picker.current = root.type-index; }
+    changed reference => { refs.current = root.reference; }
+}
+
+component RelationshipPanel inherits VerticalLayout {
+    in property <InspectorData> data;
+    callback set(string, string);
+    callback command(string);
+
+    property <[string]> actions: ["No action", "Restrict", "Cascade", "Set null", "Set default"];
+
+    GroupLabel { text: "Relationship"; }
+    Group {
+        Row {
+            divider: false;
+            title: "Identifying";
+            Toggle {
+                checked: root.data.identifying;
+                toggled(v) => { root.set("identifying", v ? "true" : "false"); }
+            }
+        }
+        Row {
+            title: "On delete";
+            Select {
+                width: 130px;
+                options: root.actions;
+                current: root.data.on-delete;
+                selected(i) => { root.set("on-delete", i); }
+            }
+        }
+        Row {
+            title: "On update";
+            Select {
+                width: 130px;
+                options: root.actions;
+                current: root.data.on-update;
+                selected(i) => { root.set("on-update", i); }
+            }
+        }
+        Row {
+            title: "Foreign key";
+            Button { text: "Add foreign key"; clicked => { root.command("add-foreign-key"); } }
+        }
+        if root.data.both-many: Row {
+            title: "Many to many";
+            Button { text: "Create junction table"; clicked => { root.command("make-junction"); } }
+        }
+    }
+}
+
+component ColorRow inherits Row {
+    in property <color> current;
+    in property <[color]> colors;
+    callback picked(color);
+
+    Swatches {
+        colors: root.colors;
+        current: root.current;
+        picked(c) => { root.picked(c); }
+    }
+}
+
+export component Inspector inherits Rectangle {
+    in property <InspectorData> data;
+    in property <[MemberRow]> attributes;
+    in property <[MemberRow]> operations;
+    in property <[MemberRow]> literals;
+    in property <EndData> end0;
+    in property <EndData> end1;
+    in property <string> hex-fill;
+    in property <string> hex-line;
+    in property <[string]> references;
+    in property <[string]> sql-types;
+    callback set(string, string);
+    callback set-color(string, color);
+    callback add-member(int);
+    callback set-member(int, int, string);
+    callback remove-member(int, int);
+    callback move-member(int, int, bool);
+    callback toggle-member(int, int, string);
+    callback pick-column(int);
+    callback command(string);
+
+    property <[color]> fills: [#ffffff, #fff8c5, #ffe4e1, #e3f0ff, #e4f7e4, #efe6ff, #ececec];
+    property <[color]> inks: [#000000, #d71921, #1f5fbf, #2e7d32, #7a4dc2, #8e8e93];
+
+    Flickable {
+        content-height: body.preferred-height;
+
+        body := VerticalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-bottom: 24px;
+            spacing: 4px;
+
+            HorizontalLayout {
+                height: 46px;
+                spacing: 9px;
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 9px;
+                        background: Theme.surface-2;
+                        Icon {
+                            width: 15px;
+                            height: 15px;
+                            commands: root.data.icon;
+                            tint: Theme.ink;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 1px;
+                    Text {
+                        text: root.data.mode == 0 ? "Diagram" : root.data.mode == 3 ? root.data.count + " selected" : root.data.kind;
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: Theme.ink;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.data.mode == 0 ? root.data.diagram-kind : root.data.mode == 3 ? "Arrange and style together" : root.data.name == "" ? "Unnamed" : root.data.name;
+                        font-size: 11.5px;
+                        color: Theme.grey;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            if root.data.mode == 0: VerticalLayout {
+                spacing: 4px;
+
+                GroupLabel { text: "Diagram"; }
+                Group {
+                    Row {
+                        divider: false;
+                        title: "Name";
+                        Input {
+                            width: 160px;
+                            value: root.data.diagram-name;
+                            edited(t) => { root.set("diagram-name", t); }
+                        }
+                    }
+                }
+
+                GroupLabel { text: "Project"; }
+                Group {
+                    Row {
+                        divider: false;
+                        title: "Name";
+                        Input {
+                            width: 160px;
+                            value: root.data.project-name;
+                            edited(t) => { root.set("project-name", t); }
+                        }
+                    }
+                    Row {
+                        title: "Elements";
+                        Text { text: root.data.elements; color: Theme.grey; font-family: Theme.mono; }
+                    }
+                    Row {
+                        title: "Views on diagram";
+                        Text { text: root.data.views; color: Theme.grey; font-family: Theme.mono; }
+                    }
+                }
+
+                GroupLabel { text: "Arrange"; }
+                Group {
+                    Row {
+                        divider: false;
+                        title: "Auto layout";
+                        Button { text: "Run"; clicked => { root.command("auto-layout"); } }
+                    }
+                    Row {
+                        title: "Straighten all lines";
+                        Button { text: "Reset"; clicked => { root.command("reset-routes"); } }
+                    }
+                }
+
+                GroupLabel { text: "Shortcuts"; }
+                Group {
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 6px;
+                        for line in [
+                            ["Command palette", "Ctrl K"],
+                            ["Rename", "Enter / F2"],
+                            ["Duplicate", "Ctrl D"],
+                            ["Delete from diagram", "Del"],
+                            ["Delete from model", "Ctrl Del"],
+                            ["Pan", "Space + drag"],
+                            ["Zoom", "Ctrl + wheel"],
+                            ["Fit diagram", "Shift 1"],
+                        ]: HorizontalLayout {
+                            Text { text: line[0]; font-size: 12px; color: Theme.ink-2; horizontal-stretch: 1; }
+                            Text { text: line[1]; font-size: 11px; font-family: Theme.mono; color: Theme.grey; }
+                        }
+                    }
+                }
+            }
+
+            if root.data.mode == 1 || root.data.mode == 2: VerticalLayout {
+                spacing: 4px;
+
+                if root.data.named: VerticalLayout {
+                    GroupLabel { text: "General"; }
+                    Group {
+                        Row {
+                            divider: false;
+                            title: root.data.kind == "Note" || root.data.kind == "Text" ? "Text" : "Name";
+                            Input {
+                                width: 170px;
+                                value: root.data.name;
+                                edited(t) => { root.set("name", t); }
+                            }
+                        }
+
+                        if root.data.kind != "Note" && root.data.kind != "Text": Row {
+                            title: "Stereotype";
+                            Input {
+                                width: 170px;
+                                value: root.data.stereotype;
+                                placeholder: "e.g. entity";
+                                edited(t) => { root.set("stereotype", t); }
+                            }
+                        }
+
+                        if root.data.classifier: Row {
+                            title: "Visibility";
+                            Select {
+                                width: 170px;
+                                options: ["Public", "Protected", "Private", "Package"];
+                                current: root.data.visibility;
+                                selected(i) => { root.set("visibility", i); }
+                            }
+                        }
+
+                        if root.data.classifier: Row {
+                            title: "Abstract";
+                            Toggle {
+                                checked: root.data.abstract;
+                                toggled(v) => { root.set("abstract", v ? "true" : "false"); }
+                            }
+                        }
+                    }
+                }
+
+                if root.data.attributes: Members {
+                    title: root.data.entity ? "Columns" : root.data.object ? "Slots" : "Attributes";
+                    kind: 0;
+                    rows: root.attributes;
+                    first-label: root.data.entity ? "primary" : root.data.object ? "" : "static";
+                    second-label: root.data.entity ? "foreign" : "";
+                    third-label: root.data.entity ? "unique" : "";
+                    fourth-label: root.data.entity ? "nullable" : "";
+                    placeholder: root.data.entity ? "name: VARCHAR(255)" : root.data.object ? "name = value" : "-name: Type";
+                    add(k) => { root.add-member(k); }
+                    set(k, i, t) => { root.set-member(k, i, t); }
+                    remove(k, i) => { root.remove-member(k, i); }
+                    move(k, i, up) => { root.move-member(k, i, up); }
+                    toggle(k, i, f) => { root.toggle-member(k, i, f); }
+                    pick(i) => { root.pick-column(i); }
+                }
+
+                if root.data.column >= 0: ColumnPanel {
+                    data: root.data;
+                    sql-types: root.sql-types;
+                    references: root.references;
+                    set(k, v) => { root.set(k, v); }
+                }
+
+                if root.data.literals: Members {
+                    title: "Literals";
+                    kind: 2;
+                    rows: root.literals;
+                    placeholder: "LITERAL";
+                    add(k) => { root.add-member(k); }
+                    set(k, i, t) => { root.set-member(k, i, t); }
+                    remove(k, i) => { root.remove-member(k, i); }
+                    move(k, i, up) => { root.move-member(k, i, up); }
+                    toggle(k, i, f) => { root.toggle-member(k, i, f); }
+                }
+
+                if root.data.operations: Members {
+                    title: "Operations";
+                    kind: 1;
+                    rows: root.operations;
+                    first-label: "static";
+                    second-label: "abstract";
+                    placeholder: "+name(param: Type): Type";
+                    add(k) => { root.add-member(k); }
+                    set(k, i, t) => { root.set-member(k, i, t); }
+                    remove(k, i) => { root.remove-member(k, i); }
+                    move(k, i, up) => { root.move-member(k, i, up); }
+                    toggle(k, i, f) => { root.toggle-member(k, i, f); }
+                }
+
+                if root.data.ends: EndEditor {
+                    end: root.end0;
+                    index: 0;
+                    er: root.data.kind == "Relationship";
+                    set(k, v) => { root.set(k, v); }
+                }
+
+                if root.data.ends: EndEditor {
+                    end: root.end1;
+                    index: 1;
+                    er: root.data.kind == "Relationship";
+                    set(k, v) => { root.set(k, v); }
+                }
+
+                if root.data.relationship: RelationshipPanel {
+                    data: root.data;
+                    set(k, v) => { root.set(k, v); }
+                    command(id) => { root.command(id); }
+                }
+
+                if root.data.edge: VerticalLayout {
+                    GroupLabel { text: "Line"; }
+                    Group {
+                        HorizontalLayout {
+                            padding: 8px;
+                            alignment: center;
+                            Segmented {
+                                items: ["Straight", "Oblique", "Rounded", "Curve"];
+                                segment: 62px;
+                                current: root.data.line-style;
+                                changed(i) => { root.set("line-style", i); }
+                            }
+                        }
+                        Row {
+                            title: "Route";
+                            Button { text: "Reset"; clicked => { root.command("reset-routes"); } }
+                        }
+                        if root.data.ends: Row {
+                            title: "Direction";
+                            Button { text: "Swap ends"; clicked => { root.set("swap-ends", ""); } }
+                        }
+                    }
+                }
+
+                if root.data.named && root.data.mode == 1: VerticalLayout {
+                    GroupLabel { text: "Documentation"; }
+                    Group {
+                        Input {
+                            height: 76px;
+                            multiline: true;
+                            flat: true;
+                            value: root.data.documentation;
+                            placeholder: "Describe this element…";
+                            edited(t) => { root.set("documentation", t); }
+                        }
+                    }
+                }
+            }
+
+            if root.data.mode == 3: VerticalLayout {
+                GroupLabel { text: "Align"; }
+                Group {
+                    HorizontalLayout {
+                        padding: 8px;
+                        spacing: 2px;
+                        alignment: space-between;
+                        IconButton { icon: "M4 3v18M8 7h12v4H8zM8 14h7v4H8z"; tip: "Align left"; tip-side: "top"; clicked => { root.command("align-left"); } }
+                        IconButton { icon: "M12 3v18M6 7h12v4H6zM8.5 14h7v4h-7z"; tip: "Align center"; tip-side: "top"; clicked => { root.command("align-center"); } }
+                        IconButton { icon: "M20 3v18M4 7h12v4H4zM9 14h7v4H9z"; tip: "Align right"; tip-side: "top"; clicked => { root.command("align-right"); } }
+                        IconButton { icon: "M3 4h18M7 8v12h4V8zM14 8v7h4V8z"; tip: "Align top"; tip-side: "top"; clicked => { root.command("align-top"); } }
+                        IconButton { icon: "M3 12h18M7 6v12h4V6zM14 8.5v7h4v-7z"; tip: "Align middle"; tip-side: "top"; clicked => { root.command("align-middle"); } }
+                        IconButton { icon: "M3 20h18M7 4v12h4V4zM14 9v7h4V9z"; tip: "Align bottom"; tip-side: "top"; clicked => { root.command("align-bottom"); } }
+                    }
+                    Divider { }
+                    HorizontalLayout {
+                        padding: 8px;
+                        spacing: 6px;
+                        Button { text: "Space ↔"; clicked => { root.command("distribute-h"); } }
+                        Button { text: "Space ↕"; clicked => { root.command("distribute-v"); } }
+                        Button { text: "Same size"; clicked => { root.command("same-size"); } }
+                    }
+                }
+            }
+
+            if root.data.mode != 0: VerticalLayout {
+                GroupLabel { text: "Appearance"; }
+                Group {
+                    if root.data.mode != 2: ColorRow {
+                        divider: false;
+                        title: "Fill";
+                        colors: root.fills;
+                        current: root.data.fill;
+                        picked(c) => { root.set-color("fill", c); }
+                    }
+                    ColorRow {
+                        divider: root.data.mode != 2;
+                        title: "Line";
+                        colors: root.inks;
+                        current: root.data.line;
+                        picked(c) => { root.set-color("line", c); }
+                    }
+                    ColorRow {
+                        title: "Text";
+                        colors: root.inks;
+                        current: root.data.text;
+                        picked(c) => { root.set-color("text", c); }
+                    }
+                    Row {
+                        title: "Font size";
+                        HorizontalLayout {
+                            spacing: 4px;
+                            IconButton {
+                                size: 26px;
+                                glyph: 12px;
+                                icon: "M5 12h14";
+                                clicked => { root.set("font-size", root.data.font-size - 1); }
+                            }
+                            Text {
+                                width: 30px;
+                                text: round(root.data.font-size);
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                font-family: Theme.mono;
+                                color: Theme.ink;
+                            }
+                            IconButton {
+                                size: 26px;
+                                glyph: 12px;
+                                icon: "M12 5v14M5 12h14";
+                                clicked => { root.set("font-size", root.data.font-size + 1); }
+                            }
+                        }
+                    }
+                }
+
+                if root.data.classifier && root.data.mode == 1: VerticalLayout {
+                    GroupLabel { text: "Display"; }
+                    Group {
+                        if !root.data.entity && !root.data.object: Row {
+                            divider: false;
+                            title: "Attributes";
+                            Toggle { checked: root.data.show-attributes; toggled(v) => { root.set("show-attributes", v ? "true" : "false"); } }
+                        }
+                        if !root.data.entity && !root.data.object: Row {
+                            title: "Operations";
+                            Toggle { checked: root.data.show-operations; toggled(v) => { root.set("show-operations", v ? "true" : "false"); } }
+                        }
+                        if !root.data.entity && !root.data.object: Row {
+                            title: "Visibility symbols";
+                            Toggle { checked: root.data.show-visibility; toggled(v) => { root.set("show-visibility", v ? "true" : "false"); } }
+                        }
+                        if !root.data.entity && !root.data.object: Row {
+                            title: "Operation signature";
+                            Toggle { checked: root.data.show-signature; toggled(v) => { root.set("show-signature", v ? "true" : "false"); } }
+                        }
+                        if root.data.entity: Row {
+                            divider: false;
+                            title: "Show types";
+                            Toggle { checked: root.data.show-signature; toggled(v) => { root.set("show-signature", v ? "true" : "false"); } }
+                        }
+                        if root.data.entity: Row {
+                            title: "Show nullability";
+                            Toggle { checked: root.data.show-visibility; toggled(v) => { root.set("show-visibility", v ? "true" : "false"); } }
+                        }
+                        if root.data.entity: Row {
+                            title: "Keys only";
+                            Toggle { checked: root.data.keys-only; toggled(v) => { root.set("keys-only", v ? "true" : "false"); } }
+                        }
+                        if root.data.interface: Row {
+                            title: "Show as lollipop";
+                            Toggle { checked: root.data.icon-style; toggled(v) => { root.set("icon", v ? "true" : "false"); } }
+                        }
+                        if root.data.hidden > 0: Row {
+                            title: root.data.hidden + " hidden members";
+                            Button { text: "Show all"; clicked => { root.set("show-hidden", ""); } }
+                        }
+                    }
+                }
+
+                if root.data.mode == 1 || root.data.mode == 3: HorizontalLayout {
+                    padding-top: 10px;
+                    spacing: 6px;
+                    Button { text: "Fit to content"; clicked => { root.command("auto-size"); } }
+                    Button { text: "Delete"; kind: "danger"; clicked => { root.command("delete"); } }
+                }
+
+                if root.data.mode == 2: HorizontalLayout {
+                    padding-top: 10px;
+                    alignment: start;
+                    Button { text: "Delete"; kind: "danger"; clicked => { root.command("delete"); } }
+                }
+            }
+        }
+    }
+}

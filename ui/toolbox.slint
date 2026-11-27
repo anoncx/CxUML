@@ -1,0 +1,175 @@
+import { Theme } from "theme.slint";
+import { Edge, Icon, TipTrigger } from "components.slint";
+import { ToolItem } from "types.slint";
+
+export component Toolbox inherits Rectangle {
+    in property <[ToolItem]> tools;
+    in property <string> current;
+    in property <string> select-icon;
+    in-out property <bool> compact;
+    callback pick(string);
+
+    property <length> row-h: 30px;
+
+    width: compact ? 44px : 184px;
+    border-radius: Theme.radius;
+    background: Theme.surface;
+    drop-shadow-blur: 26px;
+    drop-shadow-offset-y: 10px;
+    drop-shadow-color: Theme.shadow;
+    clip: true;
+    animate width { duration: 340ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+    Edge { }
+
+    TouchArea { }
+
+    VerticalLayout {
+        padding: 5px;
+        spacing: 2px;
+
+        HorizontalLayout {
+            height: root.row-h;
+            spacing: 2px;
+
+            select := Rectangle {
+                border-radius: 8px;
+                background: root.current == "" ? Theme.ink : sel-touch.has-hover ? Theme.surface-2 : transparent;
+                animate background { duration: 160ms; }
+
+                sel-touch := TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.pick(""); }
+                }
+
+                TipTrigger {
+                    active: sel-touch.has-hover && root.compact;
+                    text: "Select  V";
+                    side: "right";
+                }
+
+                HorizontalLayout {
+                    padding-left: 9px;
+                    spacing: 9px;
+
+                    VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            commands: root.select-icon;
+                            tint: root.current == "" ? Theme.paper : Theme.ink;
+                        }
+                    }
+
+                    if !root.compact: Text {
+                        text: "Select";
+                        vertical-alignment: center;
+                        font-size: 12.5px;
+                        font-weight: 500;
+                        color: root.current == "" ? Theme.paper : Theme.ink;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            if !root.compact: Rectangle {
+                width: 26px;
+                border-radius: 8px;
+                background: fold.has-hover ? Theme.surface-2 : transparent;
+
+                fold := TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.compact = true; }
+                }
+
+                Icon {
+                    width: 13px;
+                    height: 13px;
+                    commands: "M15 6l-6 6 6 6";
+                }
+            }
+        }
+
+        if root.compact: Rectangle {
+            height: 22px;
+            border-radius: 8px;
+            background: unfold.has-hover ? Theme.surface-2 : transparent;
+
+            unfold := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => { root.compact = false; }
+            }
+
+            TipTrigger {
+                active: unfold.has-hover;
+                text: "Show labels";
+                side: "right";
+            }
+
+            Icon {
+                width: 13px;
+                height: 13px;
+                commands: "M9 6l6 6-6 6";
+            }
+        }
+
+        Flickable {
+            content-height: list.preferred-height;
+            vertical-stretch: 1;
+            min-height: min(list.preferred-height, 120px);
+            preferred-height: list.preferred-height;
+
+            list := VerticalLayout {
+                spacing: 2px;
+
+                for t in root.tools: Rectangle {
+                    height: t.id == "-" ? 11px : root.row-h;
+                    border-radius: 8px;
+                    background: t.id == root.current ? Theme.ink : touch.has-hover && t.id != "-" ? Theme.surface-2 : transparent;
+                    transform-scale: touch.pressed ? 0.95 : 1;
+                    animate background { duration: 160ms; }
+                    animate transform-scale { duration: 240ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+                    if t.id == "-": Rectangle {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        height: 1px;
+                        background: Theme.hair;
+                    }
+
+                    touch := TouchArea {
+                        enabled: t.id != "-";
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => { root.pick(t.id); }
+                    }
+
+                    TipTrigger {
+                        active: touch.has-hover && root.compact && t.id != "-";
+                        text: t.label;
+                        side: "right";
+                    }
+
+                    if t.id != "-": HorizontalLayout {
+                        padding-left: 9px;
+                        spacing: 9px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Icon {
+                                commands: t.icon;
+                                tint: t.id == root.current ? Theme.paper : touch.has-hover ? Theme.ink : Theme.ink-2;
+                            }
+                        }
+
+                        if !root.compact: Text {
+                            text: t.label;
+                            vertical-alignment: center;
+                            font-size: 12.5px;
+                            color: t.id == root.current ? Theme.paper : Theme.ink;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,56 @@
+[package]
+name = "cxuml"
+version = "0.1.0"
+description = "A modern UML editor that opens StarUML projects"
+authors = ["CxUML"]
+edition = "2021"
+
+[dependencies]
+slint = { version = "1.18", default-features = false, features = [
+  "std",
+  "compat-1-2",
+  "backend-winit",
+  "renderer-femtovg",
+  "renderer-skia",
+  "accessibility",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+dirs = "6"
+rfd = "0.17"
+ttf-parser = "0.25"
+resvg = { version = "0.48", default-features = false, features = ["text"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+arboard = { version = "3", default-features = false, features = ["image-data"] }
+sqlparser = "0.64"
+
+[build-dependencies]
+slint-build = "1.18"
+winresource = "0.1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[package.metadata.packager]
+product-name = "CxUML"
+identifier = "dev.cxuml.app"
+category = "DeveloperTool"
+icons = ["assets/32x32.png", "assets/128x128.png", "assets/icon.png", "assets/icon.ico"]
+before-packaging-command = "cargo build --release"
+out-dir = "target/packages"
+formats = ["nsis", "deb", "appimage"]
+
+[package.metadata.packager.deb]
+depends = ["libfontconfig1", "libxkbcommon0", "libxkbcommon-x11-0"]
+
+[[package.metadata.packager.file-associations]]
+extensions = ["cxuml", "mdj"]
+mime-type = "application/x-cxuml"
+description = "UML Project"

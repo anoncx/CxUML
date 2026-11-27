@@ -1,0 +1,150 @@
+import { Theme } from "theme.slint";
+import { Icon, IconButton, MenuButton } from "components.slint";
+import { Command, TreeRow } from "types.slint";
+
+export component Explorer inherits Rectangle {
+    in property <[TreeRow]> rows;
+    in property <[Command]> diagram-kinds;
+    in property <string> project;
+    callback activate(string, bool);
+    callback toggle(string);
+    callback place(string);
+    callback remove(string, bool);
+    callback command(string);
+
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 8px;
+            height: 40px;
+            spacing: 4px;
+
+            Text {
+                text: "Model";
+                font-size: 12px;
+                font-weight: 600;
+                color: Theme.grey;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            VerticalLayout {
+                alignment: center;
+                MenuButton {
+                    icon: "M12 5v14M5 12h14";
+                    tip: "New diagram";
+                    size: 26px;
+                    glyph: 14px;
+                    items: root.diagram-kinds;
+                    menu-width: 210px;
+                    chosen(id) => { root.command(id); }
+                }
+            }
+        }
+
+        Flickable {
+            vertical-stretch: 1;
+            content-height: list.preferred-height;
+
+            list := VerticalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                padding-bottom: 10px;
+                spacing: 1px;
+
+                for row in root.rows: Rectangle {
+                    height: 28px;
+                    border-radius: 8px;
+                    background: row.active ? Theme.raised : row.selected ? Theme.surface-2 : touch.has-hover ? Theme.surface-2.transparentize(0.4) : transparent;
+                    drop-shadow-blur: row.active ? 3px : 0;
+                    drop-shadow-offset-y: row.active ? 1px : 0;
+                    drop-shadow-color: Theme.shadow;
+                    animate background { duration: 160ms; }
+
+                    touch := TouchArea {
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => { root.activate(row.id, false); }
+                        double-clicked => { root.activate(row.id, true); }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 6px + row.depth * 14px;
+                        padding-right: 4px;
+                        spacing: 6px;
+
+                        Rectangle {
+                            width: 14px;
+
+                            if row.expandable: Rectangle {
+                                chevron := TouchArea {
+                                    mouse-cursor: MouseCursor.pointer;
+                                    clicked => { root.toggle(row.id); }
+                                }
+
+                                Rectangle {
+                                    transform-rotation: row.expanded ? 90deg : 0deg;
+                                    animate transform-rotation { duration: 260ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+                                    Icon {
+                                        width: 11px;
+                                        height: 11px;
+                                        commands: "M9 6l6 6-6 6";
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            Icon {
+                                width: 14px;
+                                height: 14px;
+                                commands: row.icon;
+                                tint: row.diagram ? Theme.red : Theme.ink-2;
+                            }
+                        }
+
+                        Text {
+                            text: row.label;
+                            font-size: 12.5px;
+                            font-weight: row.active ? 600 : 400;
+                            color: Theme.ink;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+
+                        if !touch.has-hover && row.detail != "": Text {
+                            text: row.detail;
+                            font-size: 11px;
+                            color: Theme.grey;
+                            vertical-alignment: center;
+                        }
+
+                        if touch.has-hover && !row.diagram && row.depth > 0: VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                size: 22px;
+                                glyph: 12px;
+                                icon: "M12 5v14M5 12h14";
+                                tip: "Show on diagram";
+                                clicked => { root.place(row.id); }
+                            }
+                        }
+
+                        if touch.has-hover && row.depth > 0: VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                size: 22px;
+                                glyph: 12px;
+                                icon: "M6 6l12 12M18 6L6 18";
+                                tip: row.diagram ? "Delete diagram" : "Delete from model";
+                                clicked => { root.remove(row.id, row.diagram); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

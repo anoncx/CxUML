@@ -1,0 +1,160 @@
+export struct Prim {
+    kind: int,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    radius: float,
+    commands: string,
+    fill: color,
+    stroke: color,
+    width: float,
+    text: string,
+    size: float,
+    bold: bool,
+    italic: bool,
+    modern: bool,
+}
+
+export struct Frame {
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+}
+
+export struct Outline {
+    kind: int,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    commands: string,
+}
+
+export struct Knob {
+    x: float,
+    y: float,
+    kind: int,
+}
+
+export struct ToolItem {
+    id: string,
+    label: string,
+    icon: string,
+    relation: bool,
+}
+
+export struct TabItem {
+    id: string,
+    name: string,
+    icon: string,
+}
+
+export struct TreeRow {
+    id: string,
+    label: string,
+    detail: string,
+    icon: string,
+    depth: int,
+    expandable: bool,
+    expanded: bool,
+    diagram: bool,
+    active: bool,
+    selected: bool,
+}
+
+export struct MemberRow {
+    text: string,
+    first: bool,
+    second: bool,
+    third: bool,
+    fourth: bool,
+}
+
+export struct EndData {
+    label: string,
+    name: string,
+    multiplicity: string,
+    navigable: int,
+    aggregation: int,
+    visibility: int,
+    cardinality: int,
+}
+
+export struct InspectorData {
+    mode: int,
+    kind: string,
+    icon: string,
+    named: bool,
+    name: string,
+    stereotype: string,
+    visibility: int,
+    abstract: bool,
+    documentation: string,
+    attributes: bool,
+    operations: bool,
+    literals: bool,
+    entity: bool,
+    object: bool,
+    interface: bool,
+    classifier: bool,
+    edge: bool,
+    ends: bool,
+    line-style: int,
+    fill: color,
+    line: color,
+    text: color,
+    font-size: float,
+    show-attributes: bool,
+    show-operations: bool,
+    show-visibility: bool,
+    show-signature: bool,
+    keys-only: bool,
+    icon-style: bool,
+    hidden: int,
+    count: int,
+    diagram-name: string,
+    diagram-kind: string,
+    project-name: string,
+    elements: int,
+    views: int,
+    relationship: bool,
+    identifying: bool,
+    on-delete: int,
+    on-update: int,
+    both-many: bool,
+    column: int,
+    column-name: string,
+    column-type: string,
+    column-type-index: int,
+    column-default: string,
+    column-comment: string,
+    column-auto-increment: bool,
+    column-reference: int,
+}
+
+export struct Command {
+    id: string,
+    title: string,
+    shortcut: string,
+    group: string,
+}
+
+export struct RecentItem {
+    path: string,
+    name: string,
+    folder: string,
+}
+
+export struct EditState {
+    active: bool,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    text: string,
+    multiline: bool,
+    size: float,
+    serial: int,
+}

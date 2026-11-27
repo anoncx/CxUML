@@ -1,0 +1,176 @@
+import { Theme } from "theme.slint";
+import { Edge, Icon } from "components.slint";
+import { Command } from "types.slint";
+
+export component CommandPalette inherits Rectangle {
+    in property <[Command]> items;
+    in-out property <int> current;
+    callback query(string);
+    callback run(string);
+    callback close();
+
+    property <float> shown: 0;
+    init => {
+        self.shown = 1;
+        search.focus();
+    }
+
+    background: Theme.scrim.transparentize(1 - 0.6 * shown);
+    animate background { duration: 200ms; }
+
+    TouchArea {
+        clicked => { root.close(); }
+    }
+
+    card := Rectangle {
+        x: (root.width - self.width) / 2;
+        y: 90px;
+        width: min(560px, root.width - 48px);
+        height: min(440px, head.height + list.preferred-height + 12px);
+        border-radius: 16px;
+        background: Theme.surface;
+        drop-shadow-blur: 40px;
+        drop-shadow-offset-y: 16px;
+        drop-shadow-color: Theme.shadow;
+        clip: true;
+        opacity: root.shown;
+        transform-scale: 0.96 + 0.04 * root.shown;
+        animate opacity { duration: 180ms; }
+        animate transform-scale { duration: 320ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+        TouchArea { }
+
+        Edge { inset: 16px; }
+
+        head := HorizontalLayout {
+            y: 0;
+            height: 52px;
+            padding-left: 18px;
+            padding-right: 18px;
+            spacing: 10px;
+
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    commands: "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0 -13M15.5 15.5L20 20";
+                    tint: Theme.grey;
+                }
+            }
+
+            fs := FocusScope {
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) {
+                        root.close();
+                        return accept;
+                    }
+                    if (e.text == Key.DownArrow) {
+                        root.current = Math.min(root.current + 1, root.items.length - 1);
+                        return accept;
+                    }
+                    if (e.text == Key.UpArrow) {
+                        root.current = Math.max(root.current - 1, 0);
+                        return accept;
+                    }
+                    return reject;
+                }
+
+                search := TextInput {
+                    vertical-alignment: center;
+                    font-size: 15px;
+                    color: Theme.ink;
+                    single-line: true;
+                    selection-background-color: Theme.focus;
+                    edited => {
+                        root.current = 0;
+                        root.query(self.text);
+                    }
+                    accepted => {
+                        if (root.items.length > 0) {
+                            root.run(root.items[root.current].id);
+                        }
+                    }
+                }
+            }
+        }
+
+        if search.text == "": Text {
+            x: 46px;
+            y: 0;
+            height: 52px;
+            text: "Search commands…";
+            color: Theme.grey;
+            font-size: 15px;
+            vertical-alignment: center;
+        }
+
+        Rectangle {
+            y: 52px;
+            height: 1px;
+            background: Theme.hair;
+        }
+
+        Flickable {
+            y: 53px;
+            height: card.height - 53px;
+            content-height: list.preferred-height;
+            content-y: min(0px, max(-(root.current * 34px + 40px) + self.height, -self.content-height + self.height) );
+
+            list := VerticalLayout {
+                padding: 6px;
+
+                for c[i] in root.items: Rectangle {
+                    height: 34px;
+                    border-radius: 9px;
+                    background: i == root.current ? Theme.surface-2 : transparent;
+                    animate background { duration: 100ms; }
+
+                    TouchArea {
+                        mouse-cursor: MouseCursor.pointer;
+                        changed has-hover => { if (self.has-hover) { root.current = i; } }
+                        clicked => { root.run(c.id); }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 10px;
+
+                        Text {
+                            text: c.title;
+                            color: Theme.ink;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+
+                        Text {
+                            text: c.group;
+                            color: Theme.grey;
+                            font-size: 11.5px;
+                            vertical-alignment: center;
+                        }
+
+                        if c.shortcut != "": VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: key.preferred-width + 12px;
+                                height: 20px;
+                                border-radius: 5px;
+                                background: Theme.well;
+                                border-width: 1px;
+                                border-color: Theme.hair;
+                                key := Text {
+                                    text: c.shortcut;
+                                    font-family: Theme.mono;
+                                    font-size: 10.5px;
+                                    color: Theme.ink-2;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,216 @@
+import { Theme } from "theme.slint";
+import { Button, Edge, Toggle } from "components.slint";
+
+component Snippet inherits VerticalLayout {
+    in property <string> title;
+    in property <string> detail;
+    in property <string> code;
+    callback copy();
+
+    spacing: 8px;
+
+    HorizontalLayout {
+        spacing: 10px;
+
+        VerticalLayout {
+            spacing: 2px;
+            alignment: center;
+            horizontal-stretch: 1;
+
+            Text {
+                text: root.title;
+                font-weight: 600;
+                color: Theme.ink;
+            }
+
+            Text {
+                text: root.detail;
+                font-size: 12px;
+                color: Theme.grey;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Button {
+                text: "Copy";
+                icon: "M8 8h11v11h-11zM5 15h-1v-11h11v1";
+                clicked => { root.copy(); }
+            }
+        }
+    }
+
+    Rectangle {
+        border-radius: 10px;
+        background: Theme.well;
+        border-width: 1px;
+        border-color: Theme.hair;
+
+        HorizontalLayout {
+            padding: 12px;
+
+            Text {
+                text: root.code;
+                font-family: Theme.mono;
+                font-size: 12px;
+                color: Theme.ink-2;
+                wrap: char-wrap;
+            }
+        }
+    }
+}
+
+export component ConnectSheet inherits Rectangle {
+    in property <bool> enabled;
+    in property <string> cli;
+    in property <string> config;
+    callback command(string);
+    callback close();
+
+    property <float> shown: 0;
+    init => {
+        self.shown = 1;
+        keys.focus();
+    }
+
+    background: Theme.scrim.transparentize(1 - 0.6 * shown);
+    animate background { duration: 200ms; }
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+
+        TouchArea {
+            clicked => { root.close(); }
+        }
+    }
+
+    card := Rectangle {
+        x: (root.width - self.width) / 2;
+        y: max(24px, (root.height - self.height) / 2);
+        width: min(560px, root.width - 48px);
+        height: body.preferred-height;
+        border-radius: 18px;
+        background: Theme.surface;
+        drop-shadow-blur: 40px;
+        drop-shadow-offset-y: 16px;
+        drop-shadow-color: Theme.shadow;
+        opacity: root.shown;
+        transform-scale: 0.96 + 0.04 * root.shown;
+        animate opacity { duration: 180ms; }
+        animate transform-scale { duration: 320ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+        TouchArea { }
+
+        Edge { inset: 18px; }
+
+        body := VerticalLayout {
+            padding: 24px;
+            spacing: 18px;
+
+            HorizontalLayout {
+                spacing: 10px;
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: root.enabled ? Theme.red : Theme.grey;
+                        animate background { duration: 200ms; }
+                    }
+                }
+
+                Text {
+                    text: "Connect Claude";
+                    font-size: 18px;
+                    font-weight: 600;
+                    color: Theme.ink;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                Text {
+                    text: "MCP";
+                    font-family: Theme.dots;
+                    font-weight: 900;
+                    font-size: 16px;
+                    color: Theme.grey;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                text: "Claude Code, Claude Desktop and other MCP clients can read your diagrams, add classes and relations, tidy layouts and export. Every change lands in this window and can be undone.";
+                color: Theme.ink-2;
+                wrap: word-wrap;
+            }
+
+            Rectangle {
+                border-radius: 12px;
+                background: Theme.surface-2.transparentize(0.4);
+
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 12px;
+
+                    VerticalLayout {
+                        spacing: 2px;
+                        alignment: center;
+
+                        Text {
+                            text: "Allow AI to edit this window";
+                            font-weight: 600;
+                            color: Theme.ink;
+                        }
+
+                        Text {
+                            text: root.enabled ? "Listening on this computer only" : "Off · assistants can still work on saved files";
+                            font-size: 12px;
+                            color: Theme.grey;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Toggle {
+                            checked: root.enabled;
+                            toggled(on) => { root.command(on ? "ai-on" : "ai-off"); }
+                        }
+                    }
+                }
+            }
+
+            Snippet {
+                title: "Claude Code";
+                detail: "Run once in a terminal";
+                code: root.cli;
+                copy => { root.command("copy-ai-command"); }
+            }
+
+            Snippet {
+                title: "Claude Desktop";
+                detail: "Add to claude_desktop_config.json, then restart Claude";
+                code: root.config;
+                copy => { root.command("copy-ai-config"); }
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                Button {
+                    text: "Done";
+                    kind: "primary";
+                    clicked => { root.close(); }
+                }
+            }
+        }
+    }
+}
