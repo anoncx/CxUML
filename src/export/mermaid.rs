@@ -138,12 +138,16 @@ fn one_line(text: &str) -> String {
 }
 
 fn plain(text: &str) -> String {
-    one_line(text).replace(';', "#59;")
+    one_line(text).replace(';', "#59;").replace('%', "#37;")
+}
+
+fn plain_lines(text: &str) -> String {
+    text.trim().lines().map(plain).collect::<Vec<_>>().join("<br>")
 }
 
 fn quoted(text: &str) -> String {
     let lines: Vec<String> = text.trim().lines().map(one_line).collect();
-    format!("\"{}\"", lines.join("<br>").replace('"', "#quot;"))
+    format!("\"{}\"", lines.join("<br>").replace('"', "#quot;").replace('%', "#37;"))
 }
 
 fn is_note(e: &Element) -> bool {
@@ -210,7 +214,7 @@ fn class_lines(e: &Element, style: &Style) -> Vec<String> {
     };
     let mut lines = Vec::new();
     if !stereotype.is_empty() {
-        lines.push(format!("<<{}>>", one_line(&stereotype)));
+        lines.push(format!("<<{}>>", member_text(&stereotype)));
     }
     lines.extend(e.literals.iter().map(|l| member_text(l)));
 
@@ -243,7 +247,7 @@ fn class_lines(e: &Element, style: &Style) -> Vec<String> {
 }
 
 fn member_text(text: &str) -> String {
-    one_line(text).replace('{', "«").replace('}', "»")
+    one_line(text).replace('{', "«").replace('}', "»").replace('%', "#37;")
 }
 
 fn class_relation(d: &Drawn, edge: &Edge) -> Option<String> {
@@ -369,11 +373,7 @@ fn state_diagram(d: &Drawn) -> String {
         if is_pseudo_state(target.element) {
             continue;
         }
-        out.push_str(&format!("    note right of {}\n", target.id));
-        for line in note.element.name.trim().lines() {
-            out.push_str(&format!("        {}\n", plain(line)));
-        }
-        out.push_str("    end note\n");
+        out.push_str(&format!("    note right of {} : {}\n", target.id, plain_lines(&note.element.name)));
     }
     out
 }
@@ -453,8 +453,7 @@ fn sequence_diagram(d: &Drawn) -> String {
         events.push((height(edge), text));
     }
     for (note, target) in d.linked_notes() {
-        let text = note.element.name.trim().lines().map(plain).collect::<Vec<_>>().join("<br>");
-        events.push((note.rect.y, format!("note over {}: {text}", target.id)));
+        events.push((note.rect.y, format!("note over {}: {}", target.id, plain_lines(&note.element.name))));
     }
     events.sort_by(|a, b| a.0.total_cmp(&b.0));
 
@@ -604,8 +603,21 @@ mod tests {
     }
 
     #[test]
-    fn unquoted_text_escapes_statement_separator() {
-        assert_eq!(plain("ok;  done"), "ok#59; done");
+    fn unquoted_text_escapes_statement_separator_and_comment_marker() {
+        assert_eq!(plain("ok;  done %% x"), "ok#59; done #37;#37; x");
+    }
+
+    #[test]
+    fn state_note_text_cannot_close_the_note_early() {
+        let mut s = Sketch::new(DiagramKind::StateMachine);
+        let idle = s.named(Kind::State, "Idle", 0.0, 0.0);
+        let note = s.named(Kind::Note, "first\nend note\nIdle --> Evil", 300.0, 0.0);
+        s.link(Kind::NoteLink, "", &note, &idle);
+
+        assert_eq!(
+            s.export(),
+            "stateDiagram-v2\n    state \"Idle\" as Idle\n    note right of Idle : first<br>end note<br>Idle --> Evil\n"
+        );
     }
 
     #[test]

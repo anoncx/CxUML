@@ -494,7 +494,13 @@ fn export_sql(ed: &Editor, args: &Value) -> Result<Value, String> {
 
 fn export_mermaid(ed: &Editor, args: &Value) -> Result<Value, String> {
     let path = text(args, "path");
-    let markdown = path.is_some_and(|p| p.to_ascii_lowercase().ends_with(".md"));
+    let extension = path.map(|p| std::path::Path::new(p).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()));
+    if let (Some(path), Some(extension)) = (path, &extension) {
+        if !matches!(extension.as_deref(), Some("md" | "mmd")) {
+            return Err(format!("{path} is not a .md or .mmd file"));
+        }
+    }
+    let markdown = extension.flatten().as_deref() == Some("md");
     let text = if flag(args, "all").unwrap_or(false) {
         mermaid::export_markdown(&ed.project, &ed.project.diagrams.iter().collect::<Vec<_>>())
     } else {
@@ -791,6 +797,8 @@ mod tests {
         let all = call(&mut ed, "export_mermaid", &json!({ "all": true })).unwrap()["mermaid"].as_str().unwrap().to_string();
         assert_eq!(all.matches("```mermaid").count(), ed.project.diagrams.len());
         assert!(call(&mut ed, "export_mermaid", &json!({ "diagram": "missing" })).is_err());
+        assert!(call(&mut ed, "export_mermaid", &json!({ "path": "/tmp/notes.txt" })).is_err());
+        assert!(call(&mut ed, "export_mermaid", &json!({ "path": "/tmp/no-extension" })).is_err());
     }
 
     #[test]
