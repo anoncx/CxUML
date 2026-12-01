@@ -76,6 +76,7 @@ cxuml import-sql schema.sql project.cxuml postgres
 | Open | `.cxuml` (native) and `.mdj` (StarUML) |
 | Save | `.cxuml`, or **Save as StarUML** to write `.mdj` |
 | Export | PNG and JPEG (2×), SVG, PDF, all diagrams as PNG into a folder, copy diagram to clipboard |
+| Mermaid | Current or all diagrams as a Markdown file with a `mermaid` block per diagram, or copy one block to the clipboard |
 
 Exports are also available from the command line:
 
@@ -83,7 +84,15 @@ Exports are also available from the command line:
 cxuml export project.mdj diagram.png "Diagram name"
 cxuml export project.mdj diagram.pdf
 cxuml export project.mdj project.cxuml
+cxuml export project.cxuml diagrams.md               # every diagram as Mermaid in Markdown
+cxuml export project.cxuml diagram.mmd "Diagram name"  # one diagram as plain Mermaid
 ```
+
+Mermaid has no layout positions, so the renderer arranges the diagram itself. Class and object diagrams become
+`classDiagram`, ER diagrams `erDiagram`, state machines `stateDiagram-v2` and sequence diagrams `sequenceDiagram`.
+Activity, flowchart, use case, component, deployment and package diagrams become a `flowchart`, with packages,
+nodes, subjects and swimlanes as subgraphs. SQL types that Mermaid cannot parse, such as `DECIMAL(10, 2)`, are
+written as `DECIMAL(10_2)` with the original type kept in the column comment.
 
 ## Claude and other AI assistants
 
@@ -110,14 +119,15 @@ assistant works on files instead (`open_project`, then `save_project`).
 
 Tools: `get_project`, `get_diagram`, `get_selection`, `open_diagram`, `create_diagram`, `rename_diagram`, `add_element`,
 `update_element`, `add_relation`, `move_element`, `delete`, `auto_layout`, `undo`, `redo`, `export_diagram`,
-`save_project`, `open_project`, `new_project`, plus `add_columns`, `export_sql` and `import_sql` for databases.
+`export_mermaid`, `save_project`, `open_project`, `new_project`, plus `add_columns`, `export_sql` and `import_sql` for
+databases.
 `add_element` takes an optional `package`, so the classes it creates show up nested in the model tree. For ER
 diagrams it takes `columns` (`entity` and `db-view` kinds), and `add_relation` takes `identifying`, `on_delete`,
 `on_update`, `foreign_key` and `junction`, and returns the foreign key columns it added.
 
 ## Large diagrams
 
-`examples/cxuml-architecture.cxuml` is CxUML drawn by itself through its own MCP tools: 111 classes in
+`examples/cxuml-architecture.cxuml` is CxUML drawn by itself through its own MCP tools: 112 classes in
 10 packages with 158 relations, 308 attributes, 286 operations and 175 enum literals, plus a package
 diagram and an activity diagram. A full rebuild of the architecture diagram takes about 15 ms, about 2 ms
 when nothing moved and about 8 ms while dragging its most connected class. Routes are cached and only lines
@@ -180,7 +190,7 @@ src/
   render/            font metrics, paths, node shapes, edge routing, obstacle router, batching, classic / modern looks
   editor/            selection, tools, dragging, undo, clipboard, align, auto layout
   io/                .cxuml and StarUML .mdj import / export
-  export/            SVG, PNG / JPEG, PDF
+  export/            SVG, PNG / JPEG, PDF, Mermaid
   ai/                MCP server, tool definitions, local bridge to the running window
   app/               UI binding, commands, settings
 examples/            large sample project used by the tests

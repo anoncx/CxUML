@@ -804,6 +804,13 @@
         "source": "BPiqcYfU2vjJt+Jl",
         "target": "nnoXefR43JyYsc5Y"
       },
+      "4W9FmSHShEbl+dzu": {
+        "id": "4W9FmSHShEbl+dzu",
+        "kind": "dependency",
+        "name": "",
+        "source": "Avi+GN0C8vqFAcdP",
+        "target": "DOClBWS8k5ef6TRt"
+      },
       "4xr38J2J+UVK0I8H": {
         "id": "4xr38J2J+UVK0I8H",
         "kind": "class",
@@ -1222,6 +1229,13 @@
         "kind": "swimlane",
         "name": "UI (Slint)"
       },
+      "7SaLKHKAhRBe6Nbj": {
+        "id": "7SaLKHKAhRBe6Nbj",
+        "kind": "dependency",
+        "name": "",
+        "source": "vtDz5vn1LHlwSxTX",
+        "target": "Avi+GN0C8vqFAcdP"
+      },
       "8U83NLGOYS5ORiPG": {
         "id": "8U83NLGOYS5ORiPG",
         "kind": "association",
@@ -1459,6 +1473,45 @@
               }
             ],
             "return": "View[*]"
+          }
+        ]
+      },
+      "Avi+GN0C8vqFAcdP": {
+        "id": "Avi+GN0C8vqFAcdP",
+        "kind": "class",
+        "owner": "62Nq0gxClZc3RTjg",
+        "name": "mermaid",
+        "stereotype": "utility",
+        "operations": [
+          {
+            "id": "63JiDIX9KntW6kLb",
+            "name": "export",
+            "params": [
+              {
+                "name": "project",
+                "type": "&Project"
+              },
+              {
+                "name": "diagram",
+                "type": "&Diagram"
+              }
+            ],
+            "return": "String"
+          },
+          {
+            "id": "8OBnPkDJXtFeCQdQ",
+            "name": "export_markdown",
+            "params": [
+              {
+                "name": "project",
+                "type": "&Project"
+              },
+              {
+                "name": "diagrams",
+                "type": "&[&Diagram]"
+              }
+            ],
+            "return": "String"
           }
         ]
       },
@@ -3655,6 +3708,13 @@
             "return": "String"
           }
         ]
+      },
+      "OrvQF/JeSn1rjjEh": {
+        "id": "OrvQF/JeSn1rjjEh",
+        "kind": "dependency",
+        "name": "",
+        "source": "mLUQk0BbVoFNfXI5",
+        "target": "Avi+GN0C8vqFAcdP"
       },
       "P7ibtrQMTGPNin5N": {
         "id": "P7ibtrQMTGPNin5N",
@@ -10347,6 +10407,38 @@
             "geom": "edge",
             "source": "giqwThez07sgNW4z",
             "target": "CBX4229B4P4joyey"
+          },
+          {
+            "id": "Fs6pNvhIMG2lNu2h",
+            "element": "Avi+GN0C8vqFAcdP",
+            "geom": "node",
+            "rect": {
+              "x": 2402.0,
+              "y": 1318.0,
+              "w": 407.73779296875,
+              "h": 78.0
+            }
+          },
+          {
+            "id": "u4ijzgmYRPNnRm0T",
+            "element": "7SaLKHKAhRBe6Nbj",
+            "geom": "edge",
+            "source": "mO8audKVr2uuzNDQ",
+            "target": "Fs6pNvhIMG2lNu2h"
+          },
+          {
+            "id": "ZG3aND/FFUUEE+m/",
+            "element": "OrvQF/JeSn1rjjEh",
+            "geom": "edge",
+            "source": "ntFr90Vx4Oaokhjk",
+            "target": "Fs6pNvhIMG2lNu2h"
+          },
+          {
+            "id": "+OHVW5tLC1ayaJ+/",
+            "element": "4W9FmSHShEbl+dzu",
+            "geom": "edge",
+            "source": "Fs6pNvhIMG2lNu2h",
+            "target": "iFXe4Pyfx/5dWz9K"
           }
         ]
       },

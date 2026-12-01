@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 fn cli_export(args: &[String]) -> Result<(), String> {
     let [input, output, rest @ ..] = args else {
-        return Err("usage: cxuml export <project> <output.png|jpg|svg|pdf|mdj|cxuml|sql> [diagram name] [sql dialect]".into());
+        return Err("usage: cxuml export <project> <output.png|jpg|svg|pdf|mdj|cxuml|sql|md|mmd> [diagram name] [sql dialect]".into());
     };
     let project = io::load(&PathBuf::from(input))?;
     let diagram = match rest.first() {
@@ -32,6 +32,13 @@ fn cli_export(args: &[String]) -> Result<(), String> {
             None => sql::Dialect::Postgres,
         };
         return std::fs::write(&out, sql::export(&project, &diagram.id, dialect)).map_err(|e| e.to_string());
+    }
+    if ext == "md" {
+        let diagrams: Vec<&model::Diagram> = if rest.is_empty() { project.diagrams.iter().collect() } else { vec![diagram] };
+        return std::fs::write(&out, export::mermaid::export_markdown(&project, &diagrams)).map_err(|e| e.to_string());
+    }
+    if ext == "mmd" {
+        return std::fs::write(&out, export::mermaid::export(&project, diagram)).map_err(|e| e.to_string());
     }
     if ext == "mdj" || ext == io::EXTENSION {
         return io::save(&project, &out);

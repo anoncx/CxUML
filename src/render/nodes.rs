@@ -82,15 +82,7 @@ struct Compartments {
 }
 
 fn stereotype_of(e: &Element) -> Option<String> {
-    let implied = match e.kind {
-        Kind::Interface => "interface",
-        Kind::Enumeration => "enumeration",
-        Kind::DataType => "dataType",
-        Kind::Artifact => "artifact",
-        Kind::DbView => "view",
-        _ => "",
-    };
-    let s = if e.stereotype.is_empty() { implied } else { e.stereotype.as_str() };
+    let s = e.shown_stereotype();
     (!s.is_empty()).then(|| format!("«{s}»"))
 }
 

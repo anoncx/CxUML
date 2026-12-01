@@ -1,3 +1,4 @@
+pub mod mermaid;
 pub mod pdf;
 pub mod raster;
 pub mod svg;

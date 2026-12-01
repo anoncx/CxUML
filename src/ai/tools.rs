@@ -1,5 +1,5 @@
 use crate::editor::Editor;
-use crate::export::{self, Format};
+use crate::export::{self, mermaid, Format};
 use crate::geom::Rect;
 use crate::model::er::{self, Cardinality};
 use crate::model::text::{format_attribute, format_column_full, format_operation, parse_attribute, parse_column, parse_operation};
@@ -93,6 +93,9 @@ pub fn list() -> Value {
         }), &["path"]) },
         { "name": "export_sql", "description": "Generate SQL DDL (CREATE TABLE, foreign keys, indexes) for the tables of an ER diagram. Returns the SQL, and writes it to path when given.", "inputSchema": schema(json!({
             "dialect": string(&format!("One of: {}; default postgres", dialects())), "diagram": diagram.clone(), "path": string("Optional .sql file to write")
+        }), &[]) },
+        { "name": "export_mermaid", "description": "Generate Mermaid code for a diagram, or a Markdown document with a mermaid block per diagram when all is true. Returns the text, and writes it to path when given; a .md path always gets Markdown.", "inputSchema": schema(json!({
+            "diagram": diagram.clone(), "all": { "type": "boolean" }, "path": string("Optional .md or .mmd file to write")
         }), &[]) },
         { "name": "import_sql", "description": "Parse SQL DDL (CREATE TABLE, ALTER TABLE ADD FOREIGN KEY, CREATE INDEX, CREATE VIEW) into tables and relationships on a new auto-laid-out ER diagram, which becomes the open diagram. Returns counts and warnings.", "inputSchema": schema(json!({
             "sql": string("The SQL text; or pass path"), "path": string("A .sql file to read"),
@@ -489,6 +492,25 @@ fn export_sql(ed: &Editor, args: &Value) -> Result<Value, String> {
     Ok(json!({ "sql": sql, "written": path }))
 }
 
+fn export_mermaid(ed: &Editor, args: &Value) -> Result<Value, String> {
+    let path = text(args, "path");
+    let markdown = path.is_some_and(|p| p.to_ascii_lowercase().ends_with(".md"));
+    let text = if flag(args, "all").unwrap_or(false) {
+        mermaid::export_markdown(&ed.project, &ed.project.diagrams.iter().collect::<Vec<_>>())
+    } else {
+        let id = find_diagram(ed, text(args, "diagram"))?;
+        let diagram = ed.project.diagram(&id).ok_or("diagram not found")?;
+        if markdown {
+            mermaid::export_markdown(&ed.project, &[diagram])
+        } else {
+            mermaid::export(&ed.project, diagram)
+        }
+    };
+    let Some(path) = path else { return Ok(json!({ "mermaid": text })) };
+    std::fs::write(path, &text).map_err(|e| format!("could not write {path}: {e}"))?;
+    Ok(json!({ "mermaid": text, "written": path }))
+}
+
 pub fn import_sql(ed: &mut Editor, sql: &str, dialect: Option<Dialect>, name: &str) -> Result<sql::Imported, String> {
     let mut project = ed.project.clone();
     let (imported, ids) = sql::import(&mut project, sql, dialect)?;
@@ -609,6 +631,7 @@ pub fn call(ed: &mut Editor, tool: &str, args: &Value) -> Result<Value, String> 
         "add_relation" => add_relation(ed, args),
         "add_columns" => add_columns(ed, args),
         "export_sql" => export_sql(ed, args),
+        "export_mermaid" => export_mermaid(ed, args),
         "import_sql" => import_sql_tool(ed, args),
         "move_element" => move_element(ed, args),
         "delete" => delete(ed, args),
@@ -757,6 +780,17 @@ mod tests {
     fn export_sql_refuses_non_er_diagram() {
         let mut ed = Editor::new(Project::new("Plain"), None);
         assert!(call(&mut ed, "export_sql", &json!({})).is_err());
+    }
+
+    #[test]
+    fn export_mermaid_returns_one_diagram_or_markdown_for_all() {
+        let mut ed = er_editor();
+        add_table(&mut ed, "user", &["id INTEGER PK"]);
+        let one = call(&mut ed, "export_mermaid", &json!({})).unwrap()["mermaid"].as_str().unwrap().to_string();
+        assert!(one.starts_with("erDiagram\n    user {\n        INTEGER id PK\n"));
+        let all = call(&mut ed, "export_mermaid", &json!({ "all": true })).unwrap()["mermaid"].as_str().unwrap().to_string();
+        assert_eq!(all.matches("```mermaid").count(), ed.project.diagrams.len());
+        assert!(call(&mut ed, "export_mermaid", &json!({ "diagram": "missing" })).is_err());
     }
 
     #[test]

@@ -1,8 +1,8 @@
 use super::{sync, App, Shared};
 use crate::editor::{flags, tools, Align};
-use crate::export::{self, Format};
+use crate::export::{self, mermaid, Format};
 use crate::geom::Pt;
-use crate::model::{DiagramKind, Project};
+use crate::model::{Diagram, DiagramKind, Project};
 use crate::render;
 use crate::sql::{self, Dialect};
 use crate::{ai, io, Command, Theme};
@@ -34,12 +34,15 @@ pub const COMMANDS: &[Cmd] = &[
     c("export-svg", "Export Diagram as SVG…", "", "Export"),
     c("export-pdf", "Export Diagram as PDF…", "", "Export"),
     c("export-all", "Export All Diagrams as PNG…", "", "Export"),
+    c("export-mermaid", "Export Diagram as Mermaid…", "", "Export"),
+    c("export-all-mermaid", "Export All Diagrams as Mermaid…", "", "Export"),
     c("copy-image", "Copy Diagram as Image", "Ctrl Shift C", "Export"),
     c("export-sql-postgres", "Export SQL (PostgreSQL)…", "", "Export"),
     c("export-sql-mysql", "Export SQL (MySQL)…", "", "Export"),
     c("export-sql-sqlite", "Export SQL (SQLite)…", "", "Export"),
     c("export-sql-sqlserver", "Export SQL (SQL Server)…", "", "Export"),
     c("copy-sql", "Copy Diagram as SQL", "", "Export"),
+    c("copy-mermaid", "Copy Diagram as Mermaid", "", "Export"),
     c("undo", "Undo", "Ctrl Z", "Edit"),
     c("redo", "Redo", "Ctrl Shift Z", "Edit"),
     c("cut", "Cut", "Ctrl X", "Edit"),
@@ -87,7 +90,7 @@ const FILE_MENU: &[&str] = &[
     "new", "open", "import", "import-sql", "-", "save", "save-as", "export-mdj", "-", "undo", "redo", "-", "auto-layout", "reset-routes",
     "-", "toggle-modern", "theme-system", "theme-light", "theme-dark", "-", "connect-ai", "home",
 ];
-const EXPORT_MENU: &[&str] = &["export-png", "export-jpg", "export-svg", "export-pdf", "-", "copy-image", "copy-sql", "-", "export-sql-postgres", "export-sql-mysql", "export-sql-sqlite", "export-sql-sqlserver", "-", "export-all", "export-mdj"];
+const EXPORT_MENU: &[&str] = &["export-png", "export-jpg", "export-svg", "export-pdf", "export-mermaid", "-", "copy-image", "copy-sql", "copy-mermaid", "-", "export-sql-postgres", "export-sql-mysql", "export-sql-sqlite", "export-sql-sqlserver", "-", "export-all", "export-all-mermaid", "export-mdj"];
 
 fn command(cmd: &Cmd) -> Command {
     Command { id: cmd.id.into(), title: cmd.title.into(), shortcut: cmd.keys.into(), group: cmd.group.into() }
@@ -311,19 +314,35 @@ fn diagram_sql(app: &mut App, dialect: Dialect) -> Option<String> {
 }
 
 async fn export_sql_dialog(shared: &Shared, dialect: Dialect) {
-    let (d, text) = {
+    let (name, text) = {
         let mut app = shared.borrow_mut();
         let Some(text) = diagram_sql(&mut app, dialect) else {
             sync::push(&mut app);
             return;
         };
-        let name = format!("{}.sql", safe_name(&app.editor.diagram().name));
-        (dialog(&app).set_file_name(&name).add_filter("SQL", &["sql"]), text)
+        (app.editor.diagram().name.clone(), text)
     };
+    save_text_dialog(shared, &name, "SQL", "sql", text).await;
+}
+
+async fn export_mermaid_dialog(shared: &Shared, all: bool) {
+    let (name, text) = {
+        let app = shared.borrow();
+        let project = &app.editor.project;
+        let diagrams: Vec<&Diagram> = if all { project.diagrams.iter().collect() } else { vec![app.editor.diagram()] };
+        let name = if all { &project.name } else { &app.editor.diagram().name };
+        (name.clone(), mermaid::export_markdown(project, &diagrams))
+    };
+    save_text_dialog(shared, &name, "Markdown", "md", text).await;
+}
+
+async fn save_text_dialog(shared: &Shared, name: &str, label: &str, extension: &str, text: String) {
+    let suggested = format!("{}.{extension}", safe_name(name));
+    let d = dialog(&shared.borrow()).set_file_name(&suggested).add_filter(label, &[extension]);
     let Some(handle) = d.save_file().await else { return };
     let mut path = handle.path().to_path_buf();
     if path.extension().is_none() {
-        path.set_extension("sql");
+        path.set_extension(extension);
     }
     let result = std::fs::write(&path, text);
     let mut app = shared.borrow_mut();
@@ -472,6 +491,12 @@ pub fn run(shared: &Shared, id: &str) {
             async_task(Box::pin(async move { export_all(&s).await }));
             return;
         }
+        "export-mermaid" | "export-all-mermaid" => {
+            let s = shared.clone();
+            let all = id == "export-all-mermaid";
+            async_task(Box::pin(async move { export_mermaid_dialog(&s, all).await }));
+            return;
+        }
         _ => {}
     }
     let mut app = shared.borrow_mut();
@@ -561,6 +586,10 @@ pub fn run(shared: &Shared, id: &str) {
             if let Some(sql) = diagram_sql(&mut app, Dialect::Postgres) {
                 copy_text(&mut app, &sql);
             }
+        }
+        "copy-mermaid" => {
+            let text = format!("```mermaid\n{}```\n", mermaid::export(&ed.project, ed.diagram()));
+            copy_text(&mut app, &text);
         }
         "delete-diagram" => {
             let id = ed.diagram.clone();

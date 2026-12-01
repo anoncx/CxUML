@@ -285,6 +285,20 @@ impl Element {
         }
     }
 
+    pub fn shown_stereotype(&self) -> &str {
+        if !self.stereotype.is_empty() {
+            return &self.stereotype;
+        }
+        match self.kind {
+            Kind::Interface => "interface",
+            Kind::Enumeration => "enumeration",
+            Kind::DataType => "dataType",
+            Kind::Artifact => "artifact",
+            Kind::DbView => "view",
+            _ => "",
+        }
+    }
+
     pub fn display_name(&self) -> String {
         if self.name.is_empty() {
             format!("({})", self.kind.label())
