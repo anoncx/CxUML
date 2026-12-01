@@ -134,8 +134,6 @@ jobs:
           body: |
             Automatic build of ${{ github.sha }}.
 
-            ${{ github.event.head_commit.message }}
-
             **Windows:** `CxUML_*_x64-setup.exe` installer, or the portable `.exe`.
             **Linux:** `.AppImage` (chmod +x and run), `.deb`, or the `.tar.gz` binary
             (needs `libxkbcommon-x11-0` and `libfontconfig1`).
